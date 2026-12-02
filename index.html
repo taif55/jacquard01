@@ -1,0 +1,2334 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมทอผ้า Jacquard — 300 ด่านมาตรฐาน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            font-family: 'Kanit', sans-serif;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            color: #f8fafc;
+            background-color: #192660;
+        }
+
+        /* คอนเทนเนอร์เลื่อนแนวตั้งภายในหน้าเว็บ รองรับมือถือและ LINE In-App Browser */
+        #appScroll {
+            width: 100%;
+            height: 100dvh;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-y: contain;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 8px 8px 46px 8px;
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 26.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* พื้นหลังโทนน้ำเงิน-ม่วงคริสตัลคลาสสิก */
+        .crystal-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -3;
+            background:
+                radial-gradient(circle at 18% 15%, rgba(99, 102, 241, 0.45) 0%, transparent 50%),
+                radial-gradient(circle at 82% 28%, rgba(168, 85, 247, 0.35) 0%, transparent 50%),
+                radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.24) 0%, transparent 60%),
+                linear-gradient(160deg, #1d2868 0%, #2f2375 45%, #192660 100%);
+        }
+
+        .stardust {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background-image:
+                radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px),
+                radial-gradient(rgba(199, 210, 244, 0.35) 1px, transparent 1px);
+            background-size: 38px 38px, 27px 27px;
+            background-position: 0 0, 13px 17px;
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        /* พื้นที่กี่ทอผ้าหลัก: สัดส่วนกระชับสมดุล เห็นครบทั้งแนวชายผ้า รางกระสวย ฟันหวี และปุ่มตะกอ 6 ปุ่ม */
+        #loomArea {
+            min-height: 390px;
+            max-height: 435px;
+        }
+
+        /* ตารางแม่แบบ 6x6 ให้เชื่อมต่อเนื้อผ้าเหมือนผืนผ้าที่ทอจริง */
+        #targetGrid {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5px;
+            width: 138px;
+            padding: 1px;
+        }
+
+        .pattern-row-6 {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 2px;
+            width: 100%;
+            align-items: center;
+        }
+
+        #targetWarpGuides {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 2.5px;
+            width: 138px;
+        }
+
+        /* ลายต้นแบบ: สีพื้นล้วน ไม่มีไล่เฉดหรือเงา ป้องกันการดูแนวเงาแล้วเดาทางเส้นด้าย */
+        .target-flat-cell {
+            height: 15px;
+            position: relative;
+            border-radius: 3px;
+            background-image: none !important;
+            box-shadow: none !important;
+            filter: none !important;
+            transition: background-color 0.12s ease;
+        }
+
+        .target-flat-cell.merge-left {
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            margin-left: -1.5px;
+        }
+
+        .target-flat-cell.merge-right {
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+            margin-right: -1.5px;
+        }
+
+        .target-flat-cell.merge-top {
+            border-top-left-radius: 0;
+            border-top-right-radius: 0;
+            margin-top: -1.5px;
+        }
+
+        .target-flat-cell.merge-bottom {
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+            margin-bottom: -1.5px;
+        }
+
+        /* โซนผืนผ้าด้านบนของกี่: จัดชิดล่างติดกับแนวชายผ้า (Fell Line) เพื่อจำลองการม้วนผ้าขึ้นด้านบนทีละแถว */
+        #wovenClothZone {
+            width: 100%;
+            height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* คานไม้หัวผ้า / จุดเริ่มต้นการทอ (เริ่มที่แนวชายผ้าด้านล่าง แล้วค่อยๆ ขยับขึ้นด้านบนตามผืนผ้า) */
+        .cloth-start-beam {
+            width: 100%;
+            background: linear-gradient(180deg, #92400e 0%, #78350f 55%, #451a03 100%);
+            border: 1.5px solid rgba(252, 211, 77, 0.65);
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(254, 243, 199, 0.35);
+            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* ผืนผ้าที่ทอแล้วด้านบนของกี่ (ขอบล่างชิดแนวชายผ้า และม้วนเลื่อนขึ้นด้านบนทีละแถว) */
+        #wovenBoard {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5px;
+            width: 100%;
+            padding-top: 2px;
+        }
+
+        /* แอนิเมชันจังหวะผ้าถูกม้วนดึงขึ้นด้านบน 1 แถวหลังฟันหวีตีกระทบแนวชายผ้า */
+        @keyframes clothTakeUpStep {
+            0% {
+                transform: translateY(20.5px);
+            }
+            100% {
+                transform: translateY(0);
+            }
+        }
+
+        .cloth-take-up-animate {
+            animation: clothTakeUpStep 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* เส้นแนวชายผ้า (Fell Line / จุดกระทบคงที่ของฟันหวีไม้) */
+        .fell-line-guide {
+            width: 100%;
+            border-top: 1.5px dashed rgba(248, 113, 113, 0.72);
+            box-shadow: 0 1px 8px rgba(251, 191, 36, 0.32);
+            position: relative;
+        }
+
+        .woven-row-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 2px;
+            width: 100%;
+            align-items: center;
+        }
+
+        .woven-cell-block {
+            height: 19px;
+            position: relative;
+            border-radius: 4px;
+            box-shadow: inset 0 2px 2.5px rgba(255, 255, 255, 0.42), inset 0 -2.5px 3.5px rgba(0, 0, 0, 0.42), 0 1.5px 3px rgba(0, 0, 0, 0.45);
+            transition: background-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .woven-cell-block.warp-up-block {
+            background-image: linear-gradient(90deg, rgba(0,0,0,0.34) 0%, rgba(255,255,255,0.3) 38%, rgba(255,255,255,0.06) 65%, rgba(0,0,0,0.38) 100%);
+            box-shadow:
+                inset 1.5px 0 2px rgba(255, 255, 255, 0.25),
+                inset -1.5px 0 2.5px rgba(0, 0, 0, 0.35),
+                inset 0 2px 2px rgba(255, 255, 255, 0.42),
+                inset 0 -2px 2.5px rgba(0, 0, 0, 0.45),
+                0 1.5px 3px rgba(0, 0, 0, 0.48);
+            z-index: 6;
+        }
+
+        .woven-cell-block.weft-over-block {
+            background-image: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.34) 100%);
+            z-index: 2;
+        }
+
+        /* เชื่อมต่อด้ายพุ่งสีเดียวกันที่อยู่ติดกันในแนวนอนให้ไร้รอยต่อ */
+        .woven-cell-block.merge-left {
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            margin-left: -2.5px;
+        }
+
+        .woven-cell-block.merge-right {
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+            margin-right: -2.5px;
+        }
+
+        /* เชื่อมต่อเส้นยืนที่ยกติดกันในแนวตั้งให้เป็นเส้นยาวต่อเนื่องไร้เส้นคั่น */
+        .woven-cell-block.merge-top {
+            border-top-left-radius: 0;
+            border-top-right-radius: 0;
+            margin-top: -2.5px;
+            padding-top: 2.5px;
+            height: 21.5px;
+        }
+
+        .woven-cell-block.merge-bottom {
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+            margin-bottom: -2.5px;
+            padding-bottom: 2.5px;
+            height: 21.5px;
+        }
+
+        .woven-cell-block.merge-top.merge-bottom {
+            height: 24px;
+        }
+
+        .target-cloth-cell.merge-top,
+        .target-cloth-cell.merge-bottom {
+            height: 17.5px;
+        }
+
+        .target-cloth-cell.merge-top.merge-bottom {
+            height: 20px;
+        }
+
+        /* ลบเส้นเงาขอบบน-ล่างตรงจุดเชื่อมต่อของเส้นยืนที่ลอยข้ามหลายแถว */
+        .woven-cell-block.warp-up-block.merge-top:not(.merge-bottom) {
+            box-shadow:
+                inset 1.5px 0 2px rgba(255, 255, 255, 0.25),
+                inset -1.5px 0 2.5px rgba(0, 0, 0, 0.35),
+                inset 0 -2px 2.5px rgba(0, 0, 0, 0.45),
+                0 1.5px 3px rgba(0, 0, 0, 0.48);
+        }
+
+        .woven-cell-block.warp-up-block.merge-bottom:not(.merge-top) {
+            box-shadow:
+                inset 1.5px 0 2px rgba(255, 255, 255, 0.25),
+                inset -1.5px 0 2.5px rgba(0, 0, 0, 0.35),
+                inset 0 2px 2px rgba(255, 255, 255, 0.42);
+        }
+
+        .woven-cell-block.warp-up-block.merge-top.merge-bottom {
+            box-shadow:
+                inset 1.5px 0 2px rgba(255, 255, 255, 0.25),
+                inset -1.5px 0 2.5px rgba(0, 0, 0, 0.35);
+        }
+
+        /* เส้นยืนแนวตั้ง 6 เส้นบนกี่ */
+        .warp-line {
+            transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+        }
+
+        .warp-up {
+            width: 8px !important;
+            box-shadow: 0 0 14px rgba(255, 255, 255, 0.85), 0 0 7px currentColor;
+            opacity: 1 !important;
+        }
+
+        .warp-down {
+            width: 4px !important;
+            opacity: 0.48;
+        }
+
+        /* ปุ่มวงกลมยกตะกอ 6 ปุ่มด้านล่าง (จุดควบคุมการยกเส้นยืนหลักจุดเดียว) */
+        .heddle-btn {
+            touch-action: manipulation;
+            transition: all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .heddle-btn.active {
+            background: radial-gradient(circle at 35% 30%, #fbbf24 0%, #ea580c 100%) !important;
+            border-color: #fef08a !important;
+            color: #ffffff !important;
+            transform: translateY(-3px) scale(1.06);
+            box-shadow: 0 0 16px rgba(250, 204, 21, 0.8), 0 4px 10px rgba(234, 88, 12, 0.55);
+        }
+
+        .heddle-btn.inactive {
+            background: radial-gradient(circle at 35% 30%, rgba(59, 130, 246, 0.45), rgba(30, 58, 138, 0.92));
+            border-color: rgba(129, 140, 248, 0.6);
+            color: #e0e7ff;
+        }
+
+        /* ฟันหวีไม้ (Beater/Reed) */
+        #beater {
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+            pointer-events: none;
+        }
+
+        /* กระสวยไม้บนรางคู่ขนาน */
+        .shuttle-sprite {
+            transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+            touch-action: manipulation;
+            z-index: 26;
+        }
+
+        .shuttle-selected {
+            filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.85)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65));
+        }
+
+        .shuttle-ready {
+            filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65));
+        }
+
+        @keyframes hintShuttlePulse {
+            0%, 100% {
+                filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.95)) drop-shadow(0 0 18px rgba(16, 185, 129, 0.85));
+            }
+            50% {
+                filter: drop-shadow(0 0 18px rgba(110, 231, 183, 1)) drop-shadow(0 0 26px rgba(5, 150, 105, 0.95));
+            }
+        }
+
+        .shuttle-hint-target {
+            animation: hintShuttlePulse 1s infinite ease-in-out;
+            z-index: 30;
+        }
+
+        @keyframes mistakeShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-5px); }
+            40% { transform: translateX(5px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+
+        .mistake-row-shake {
+            animation: mistakeShake 0.42s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="crystal-bg"></div>
+    <div class="stardust"></div>
+
+    <div id="appScroll">
+        <div id="mainGameWrapper" class="app-shell">
+
+            <!-- 1. แถบส่วนหัว & แถบเลือกด่าน 1 - 300 -->
+            <header class="bg-slate-900/80 backdrop-blur-md border border-indigo-400/35 rounded-2xl p-2 shadow-lg shrink-0 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 border border-emerald-300/50 flex items-center justify-center text-base shadow shrink-0">
+                            🧵
+                        </div>
+                        <div class="min-w-0">
+                            <h1 class="text-sm font-bold text-amber-300 leading-tight truncate">ทอผ้า Jacquard</h1>
+                            <p id="levelSubtitle" class="text-[10px] text-indigo-200 truncate">ด่าน #1: ลายขัดพื้นฐาน (1 สี)</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="randomBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border border-indigo-300/45 text-white text-[11px] font-semibold shadow active:scale-95 transition flex items-center gap-1 cursor-pointer">
+                            <span>🎲</span>
+                            <span>สุ่มด่าน</span>
+                        </button>
+                        <button id="soundToggleBtn" type="button" aria-label="เปิดปิดเสียง" class="w-8 h-8 rounded-xl bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/40 text-sm flex items-center justify-center active:scale-95 transition cursor-pointer">
+                            🔊
+                        </button>
+                        <button id="helpBtn" type="button" aria-label="วิธีเล่น" class="w-8 h-8 rounded-xl bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/40 text-xs font-bold text-amber-300 flex items-center justify-center active:scale-95 transition cursor-pointer">
+                            ?
+                        </button>
+                    </div>
+                </div>
+
+                <!-- แถบเลือกด่าน 1 - 300 -->
+                <div class="flex items-center justify-between gap-1.5">
+                    <button id="prevLevelBtn" type="button" aria-label="ด่านก่อนหน้า" class="px-3 py-1 rounded-xl bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/35 text-indigo-100 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0">
+                        ◀
+                    </button>
+
+                    <button id="levelJumpTriggerBtn" type="button" title="แตะเพื่อพิมพ์เลขด่าน 1 - 300" class="flex-1 py-1 px-2.5 rounded-xl bg-gradient-to-r from-amber-400/20 via-amber-300/25 to-amber-400/20 hover:from-amber-400/30 hover:to-amber-400/30 border border-amber-300/55 text-amber-200 text-xs font-bold active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer min-w-0">
+                        <span id="levelBadgeText" class="truncate">ด่าน 1 / 300</span>
+                        <span id="levelBadgeStatus" class="text-[10px] text-emerald-300 shrink-0"></span>
+                        <span class="text-[10px] text-amber-300/85 shrink-0">✎</span>
+                    </button>
+
+                    <button id="nextNavLevelBtn" type="button" aria-label="ด่านถัดไป" class="px-3 py-1 rounded-xl bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/35 text-indigo-100 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0">
+                        ▶
+                    </button>
+                </div>
+            </header>
+
+            <!-- 2. การ์ดลายต้นแบบ 6x6 (ซ้าย) + คำอธิบาย & ตัวจับเวลา (ขวา) -->
+            <section class="bg-slate-900/80 backdrop-blur-md border border-indigo-400/35 rounded-2xl p-2 shadow-lg shrink-0">
+                <div class="flex items-stretch justify-between gap-2">
+                    <!-- ด้านซ้าย: แม่แบบ 6x6 เชื่อมเส้นเหมือนผืนผ้าจริง + สีเส้นยืน 6 เส้น -->
+                    <div class="flex flex-col items-center shrink-0">
+                        <span class="text-[10px] font-medium text-indigo-200 mb-1">🎯 ลายต้นแบบ (บนลงล่าง)</span>
+                        <div class="bg-slate-950/95 p-1.5 rounded-xl border border-indigo-500/45 shadow-inner">
+                            <div id="targetGrid"></div>
+                            <div class="mt-1 pt-1 border-t border-indigo-500/30">
+                                <div id="targetWarpGuides"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ด้านขวา: คำอธิบาย ยก/ปล่อย + แถวที่กำลังทอ + ตัวจับเวลาและดาว -->
+                    <div class="flex-1 min-w-0 flex flex-col justify-between gap-1">
+                        <div class="bg-indigo-950/80 rounded-xl p-1.5 border border-indigo-400/30 space-y-1">
+                            <div class="flex items-start gap-1.5">
+                                <span id="legendWarpSwatch" class="w-2.5 h-2.5 mt-0.5 rounded-sm bg-orange-500 shrink-0 inline-block shadow"></span>
+                                <div class="text-[10px] leading-tight text-slate-100">
+                                    <b class="text-amber-300">ยก (ขึ้น):</b> เส้นยืนตั้งลอยบน
+                                </div>
+                            </div>
+                            <div class="flex items-start gap-1.5">
+                                <span id="legendWeftSwatch" class="w-2.5 h-2.5 mt-0.5 rounded-sm bg-amber-100 shrink-0 inline-block shadow border border-white/40"></span>
+                                <div class="text-[10px] leading-tight text-slate-100">
+                                    <b class="text-sky-300">ปล่อย (ลง):</b> ด้ายพุ่งพาดทับ
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-950/75 rounded-xl px-2 py-1 border border-indigo-500/30 gap-1">
+                            <span class="text-[10px] text-indigo-200 truncate">กำลังทอ:</span>
+                            <span id="rowProgressText" class="font-bold text-amber-300 text-[11px] shrink-0">แถว 1 / 6</span>
+                        </div>
+
+                        <div class="bg-slate-950/80 rounded-xl px-2 py-1 border border-indigo-500/35 flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-1 min-w-0">
+                                <span class="text-xs shrink-0">⏱️</span>
+                                <div class="min-w-0">
+                                    <div id="elapsedTimerText" class="text-xs font-bold text-emerald-300 tabular-nums leading-none">00:00.0</div>
+                                    <div id="starGoalHint" class="text-[9px] text-indigo-300 mt-0.5 leading-none truncate">เป้า 3★ ≤ 25วิ</div>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div id="liveStarIndicator" class="text-[10px] tracking-tighter leading-none">⭐⭐⭐</div>
+                                <div id="bestTimeBadge" class="text-[9px] text-amber-300/95 mt-0.5 leading-none">สถิติ: --</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. พื้นที่กี่ทอผ้าหลัก (แนวชายผ้าคงที่ + ผืนผ้าม้วนเลื่อนขึ้นด้านบนทีละแถว) -->
+            <main id="loomArea" class="relative w-full bg-slate-950/55 backdrop-blur-sm border border-indigo-400/35 rounded-3xl py-2.5 px-2 flex flex-col justify-between gap-1.5 shadow-2xl overflow-hidden">
+
+                <!-- ข้อความแนะนำ / สถานะเฉลย -->
+                <div id="loomHintBanner" class="text-center text-[11px] text-indigo-200/95 z-10 pointer-events-none px-2 leading-tight shrink-0">
+                    ยกเส้นยืนด้านล่าง แล้ว <span class="text-amber-300 font-semibold">แตะที่กระสวยไม้</span> เพื่อยิงข้ามฝั่ง
+                </div>
+
+                <!-- เส้นยืนแนวตั้ง 6 เส้น วิ่งจากคานไม้หัวผ้าด้านบนลงมาด้านล่าง -->
+                <div id="warpContainer" class="absolute inset-x-12 top-8 bottom-14 grid grid-cols-6 pointer-events-none z-0"></div>
+
+                <!-- ส่วนบนของกี่: คานไม้หัวผ้า + ผืนผ้าที่ม้วนเลื่อนขึ้นด้านบนเหนือแนวชายผ้า (Fell Line) -->
+                <div class="relative z-10 flex flex-col items-center justify-end pt-0.5 px-8">
+                    <div id="wovenClothZone" class="px-2">
+                        <div id="clothTakeUpWrapper" class="w-full flex flex-col justify-end">
+                            <!-- คานไม้หัวผ้า (เริ่มที่แนวชายผ้าด้านล่าง แล้วค่อยๆ ขยับขึ้นด้านบนตามผืนผ้า) -->
+                            <div class="cloth-start-beam h-4 rounded-lg px-2 flex items-center justify-between pointer-events-none select-none shrink-0">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-300/80 shadow"></span>
+                                <span class="text-[9px] font-semibold tracking-wider text-amber-100/95">คานไม้หัวผ้า • จุดเริ่มต้นการทอ</span>
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-300/80 shadow"></span>
+                            </div>
+
+                            <!-- ผืนผ้าที่ทอเสร็จ (ขอบล่างชิดแนวชายผ้า และเลื่อนขึ้นด้านบนทีละแถว) -->
+                            <div id="wovenBoard" class="w-full"></div>
+                        </div>
+                    </div>
+
+                    <!-- แนวชายผ้า (Fell Line): จุดกระทบคงที่ของฟันหวีไม้ -->
+                    <div class="fell-line-guide mt-1 flex items-center justify-between px-1 pointer-events-none select-none">
+                        <span class="text-[8px] text-rose-300/90 font-medium tracking-wide bg-slate-950/85 px-1.5 rounded">▸ แนวชายผ้า (Fell Line)</span>
+                        <span class="text-[8px] text-amber-300/80 font-medium bg-slate-950/85 px-1.5 rounded">จุดกระทบฟันหวี ◂</span>
+                    </div>
+                </div>
+
+                <!-- ส่วนล่างของกี่: รางกระสวยคู่ขนาน บน-ล่าง + ฟันหวีไม้ + ปุ่มยกตะกอ 6 ปุ่ม -->
+                <div class="relative z-20 flex flex-col gap-2 shrink-0 pt-0.5">
+                    <!-- รางกระสวยคู่ขนาน & ฟันหวีไม้ -->
+                    <div id="shuttle-track" class="relative h-[62px] flex items-center pointer-events-none">
+                        <div id="shuttleTracksLines" class="absolute inset-0 pointer-events-none"></div>
+
+                        <!-- กล่องพักกระสวยฝั่งซ้าย -->
+                        <div class="absolute left-0 top-1/2 -translate-y-1/2 w-[52px] h-[60px] rounded-xl bg-amber-950/75 border border-amber-500/45 shadow-inner pointer-events-none flex flex-col justify-between py-1 items-center">
+                            <span class="text-[8px] text-amber-300/65 font-medium">รางซ้าย</span>
+                            <span id="leftBoxDivider" class="w-8 h-px bg-amber-500/25 hidden"></span>
+                            <span id="leftBoxBottomTag" class="text-[8px] text-amber-300/50 font-medium hidden">ชั้นล่าง</span>
+                        </div>
+
+                        <!-- กล่องพักกระสวยฝั่งขวา -->
+                        <div class="absolute right-0 top-1/2 -translate-y-1/2 w-[52px] h-[60px] rounded-xl bg-amber-950/75 border border-amber-500/45 shadow-inner pointer-events-none flex flex-col justify-between py-1 items-center">
+                            <span class="text-[8px] text-amber-300/65 font-medium">รางขวา</span>
+                            <span id="rightBoxDivider" class="w-8 h-px bg-amber-500/25 hidden"></span>
+                            <span id="rightBoxBottomTag" class="text-[8px] text-amber-300/50 font-medium hidden">ชั้นล่าง</span>
+                        </div>
+
+                        <!-- ฟันหวีไม้ (Beater / Reed) ตีขึ้นมาถึงแค่แนวชายผ้า -->
+                        <div id="beater" class="absolute inset-x-12 top-1/2 -translate-y-1/2 h-7 pointer-events-none z-20 flex flex-col justify-between">
+                            <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-amber-900 via-amber-500 to-amber-900 border border-amber-300/45 shadow"></div>
+                            <div class="flex-1 grid grid-cols-6 px-1 border-x-2 border-amber-700/90 bg-slate-900/20">
+                                <div class="border-x border-slate-300/35 flex justify-around"><span class="w-px h-full bg-slate-200/25"></span><span class="w-px h-full bg-slate-200/25"></span></div>
+                                <div class="border-x border-slate-300/35 flex justify-around"><span class="w-px h-full bg-slate-200/25"></span><span class="w-px h-full bg-slate-200/25"></span></div>
+                                <div class="border-x border-slate-300/35 flex justify-around"><span class="w-px h-full bg-slate-200/25"></span><span class="w-px h-full bg-slate-200/25"></span></div>
+                                <div class="border-x border-slate-300/35 flex justify-around"><span class="w-px h-full bg-slate-200/25"></span><span class="w-px h-full bg-slate-200/25"></span></div>
+                                <div class="border-x border-slate-300/35 flex justify-around"><span class="w-px h-full bg-slate-200/25"></span><span class="w-px h-full bg-slate-200/25"></span></div>
+                                <div class="border-x border-slate-300/35 flex justify-around"><span class="w-px h-full bg-slate-200/25"></span><span class="w-px h-full bg-slate-200/25"></span></div>
+                            </div>
+                            <div class="h-1.5 w-full rounded-full bg-gradient-to-r from-amber-950 via-amber-600 to-amber-950 border border-amber-300/50 shadow-md"></div>
+                        </div>
+
+                        <!-- กระสวยไม้ 1-2 อันบนราง -->
+                        <div id="shuttleSpritesContainer" class="absolute inset-0 pointer-events-none"></div>
+                    </div>
+
+                    <!-- ปุ่มวงกลมยกตะกอ 6 ปุ่มด้านล่าง -->
+                    <div id="harnessControls" class="px-9">
+                        <div id="heddleButtons" class="grid grid-cols-6 gap-1 place-items-center"></div>
+                        <div id="heddleLabels" class="grid grid-cols-6 gap-1 text-center mt-0.5 pointer-events-none"></div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- 4. แผงปุ่มควบคุมด้านล่าง (ปุ่มเฉลย + ปุ่มเริ่มใหม่) -->
+            <footer id="bottom-controls-bar" class="bg-slate-900/85 backdrop-blur-md border border-indigo-400/35 rounded-2xl p-1.5 shadow-lg shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <button id="btnHintRow" type="button" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 text-emerald-50 border border-emerald-300/45 text-xs font-semibold shadow-md active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
+                        <span>💡 เฉลยแถวนี้</span>
+                        <span class="text-[10px] text-amber-200 font-normal">(+6.5วิ)</span>
+                    </button>
+
+                    <button id="btnResetStage" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-500/60 text-xs font-semibold active:scale-95 transition shrink-0 flex items-center gap-1 cursor-pointer">
+                        <span>🔄</span>
+                        <span>เริ่มใหม่</span>
+                    </button>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Modal เลือกกระโดดไปด่าน 1 - 300 -->
+    <div id="levelJumpModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-400/55 rounded-3xl max-w-xs w-full p-4 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-amber-300">🎯 เลือกด่านทอผ้า (1 – 300)</h2>
+                <button id="closeJumpModalBtn" type="button" class="text-slate-400 hover:text-white text-base font-bold px-2 cursor-pointer">✕</button>
+            </div>
+            <p class="text-[11px] text-indigo-200 leading-relaxed">
+                ทุกหมายเลขด่านมีลายเฉพาะตัวเหมือนกันทุกเครื่อง ใส่เลขด่านเพื่อท้าแข่งสถิติกับเพื่อนได้เลย!
+            </p>
+            <div class="flex items-center gap-2">
+                <input id="levelJumpInput" type="number" min="1" max="300" inputmode="numeric" placeholder="1 - 300" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-indigo-400/50 text-center text-base font-bold text-amber-300 focus:outline-none focus:border-amber-400">
+                <button id="confirmJumpBtn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-bold whitespace-nowrap active:scale-95 transition cursor-pointer">
+                    ไปด่านนี้
+                </button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 pt-1">
+                <button type="button" data-quick-lvl="1" class="quick-lvl-btn py-1 rounded-lg bg-indigo-950/85 border border-indigo-400/35 text-[11px] text-indigo-200 hover:border-amber-300 cursor-pointer">#1</button>
+                <button type="button" data-quick-lvl="6" class="quick-lvl-btn py-1 rounded-lg bg-indigo-950/85 border border-indigo-400/35 text-[11px] text-indigo-200 hover:border-amber-300 cursor-pointer">#6</button>
+                <button type="button" data-quick-lvl="100" class="quick-lvl-btn py-1 rounded-lg bg-indigo-950/85 border border-indigo-400/35 text-[11px] text-indigo-200 hover:border-amber-300 cursor-pointer">#100</button>
+                <button type="button" data-quick-lvl="300" class="quick-lvl-btn py-1 rounded-lg bg-indigo-950/85 border border-indigo-400/35 text-[11px] text-indigo-200 hover:border-amber-300 cursor-pointer">#300</button>
+            </div>
+            <div id="jumpModalSummary" class="text-[10px] text-center text-emerald-300/95 pt-0.5"></div>
+        </div>
+    </div>
+
+    <!-- Modal สรุปสถิติสำหรับอวดเพื่อน -->
+    <div id="resultModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-center justify-center p-3 overflow-y-auto">
+        <div class="bg-gradient-to-b from-indigo-950 to-slate-900 border-2 border-amber-400/65 rounded-3xl max-w-sm w-full p-4 text-center shadow-2xl space-y-2.5 my-auto">
+            <div class="flex flex-col items-center">
+                <div id="resultStars" class="text-2xl sm:text-3xl tracking-widest mb-0.5">⭐⭐⭐</div>
+                <span id="weaverRankBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                    ปรมาจารย์ช่างทอ
+                </span>
+            </div>
+
+            <div>
+                <h2 id="resultTitle" class="text-base sm:text-lg font-bold text-white">ผ่านด่าน #1 สำเร็จ!</h2>
+                <p id="resultDesc" class="text-[11px] text-indigo-200 mt-0.5">ทอผ้าตรงตามต้นแบบ 100%</p>
+            </div>
+
+            <div class="flex justify-center gap-3 bg-slate-950/65 p-2 rounded-2xl border border-indigo-400/25">
+                <div>
+                    <p class="text-[10px] text-indigo-300 mb-1">ลายต้นแบบ</p>
+                    <div id="compareTarget" class="grid grid-cols-6 gap-0.5 bg-slate-900 p-1 rounded-xl border border-indigo-500/35"></div>
+                </div>
+                <div>
+                    <p class="text-[10px] text-amber-300 mb-1">ผืนผ้าของคุณ</p>
+                    <div id="comparePlayer" class="grid grid-cols-6 gap-0.5 bg-slate-900 p-1 rounded-xl border border-amber-400/35"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 text-left bg-slate-950/75 p-2.5 rounded-2xl border border-indigo-500/35 text-xs">
+                <div class="bg-indigo-950/65 p-2 rounded-xl border border-indigo-400/25">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] text-indigo-300">⏱️ เวลาสุทธิ</span>
+                        <span id="newRecordBadge" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[9px]">🏆 สถิติใหม่!</span>
+                    </div>
+                    <div id="statTimeUsed" class="font-bold text-emerald-300 text-base tabular-nums mt-0.5">00:18.4</div>
+                </div>
+
+                <div class="bg-indigo-950/65 p-2 rounded-xl border border-indigo-400/25">
+                    <div class="text-[10px] text-indigo-300">🏅 สถิติที่ดีที่สุด</div>
+                    <div id="statBestTime" class="font-bold text-amber-300 text-base tabular-nums mt-0.5">00:18.4</div>
+                </div>
+
+                <div class="bg-indigo-950/65 p-2 rounded-xl border border-indigo-400/25">
+                    <div class="text-[10px] text-indigo-300">❌ ทอผิด</div>
+                    <div id="statMistakes" class="font-bold text-emerald-300 text-sm mt-0.5">0 ครั้ง (คลีน!)</div>
+                </div>
+
+                <div class="bg-indigo-950/65 p-2 rounded-xl border border-indigo-400/25">
+                    <div class="text-[10px] text-indigo-300">💡 ใช้เฉลย</div>
+                    <div id="statHints" class="font-bold text-emerald-300 text-sm mt-0.5">0 ครั้ง (ไม่พึ่งเฉลย)</div>
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <button id="copyStatsBtn" type="button" class="w-full py-2 px-3 rounded-xl bg-indigo-900/95 hover:bg-indigo-800 border border-indigo-300/45 text-indigo-100 text-xs font-semibold active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>📋 คัดลอกสถิติอวดเพื่อน</span>
+                </button>
+                <div id="copyFeedbackToast" class="text-[10px] text-emerald-300 font-medium h-4 opacity-0 transition-opacity">
+                    ✓ คัดลอกข้อความสถิติลงคลิปบอร์ดแล้ว!
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 pb-0.5">
+                <button id="retryModalBtn" type="button" class="w-[38%] py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold border border-slate-500 active:scale-95 transition cursor-pointer whitespace-nowrap">
+                    🔄 เล่นด่านนี้ซ้ำ
+                </button>
+                <button id="nextLevelBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-xs sm:text-sm font-bold shadow-lg shadow-amber-500/30 active:scale-95 transition cursor-pointer whitespace-nowrap">
+                    ด่านถัดไป ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal วิธีเล่น -->
+    <div id="helpModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-indigo-400/50 rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-amber-300">📖 วิธีเล่นเกมทอผ้า Jacquard</h2>
+                <button id="closeHelpBtn" type="button" class="text-slate-400 hover:text-white text-lg font-bold px-2 cursor-pointer">✕</button>
+            </div>
+            <div class="text-xs text-slate-200 space-y-2 leading-relaxed">
+                <p>ทอผ้าให้เหมือน <b class="text-amber-300">ลายต้นแบบด้านบน</b> ทีละแถว <b>จากแถว 1 ถึงแถว 6</b> (ปัดเลื่อนหน้าจอขึ้น-ลงเพื่อดูลายต้นแบบได้ตลอดเวลา)</p>
+                <div class="bg-indigo-950/75 p-2.5 rounded-xl border border-indigo-400/30 space-y-1.5">
+                    <p>▲ <b class="text-amber-300">ยกเส้นยืน (ขึ้น):</b> กดปุ่มวงกลมด้านล่างให้เป็น <b>▲ ยก</b> เส้นยืนสีนั้นจะลอยอยู่ด้านบน</p>
+                    <p>▼ <b class="text-sky-300">ปล่อยเส้นยืน (ลง):</b> ช่องไหนเป็น <b>▼ ลง</b> ด้ายพุ่งจากกระสวยจะพาดทับเป็นสีของกระสวยที่ยิง</p>
+                </div>
+                <p>🪵 <b class="text-amber-300">กลไกฟันหวีและแนวชายผ้า:</b> แตะกระสวยไม้เพื่อยิงข้ามฝั่ง ฟันหวีจะตีด้ายพุ่งเข้าที่ <b>แนวชายผ้า</b> แล้วผืนผ้าพร้อมคานไม้หัวผ้าจะม้วนเลื่อนขึ้นด้านบนทีละแถวเหมือนกี่ทอผ้าจริง</p>
+            </div>
+            <button id="startPlayBtn" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs cursor-pointer">
+                เข้าใจแล้ว เริ่มทอเลย!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ระบบเสียงสังเคราะห์ ASMR กี่ทอผ้า (Web Audio API)
+         */
+        class LoomSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                } catch (e) {}
+            }
+
+            playHeddleToggle(isUp) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(isUp ? 330 : 210, now);
+                    osc.frequency.exponentialRampToValueAtTime(isUp ? 540 : 135, now + 0.06);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } catch (e) {}
+            }
+
+            playHintDecoding() {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    [392, 440, 523.25].forEach((f, idx) => {
+                        const now = this.ctx.currentTime + idx * 0.09;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(f, now);
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                    });
+                } catch (e) {}
+            }
+
+            playHintReady() {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    [587.33, 880].forEach((f, idx) => {
+                        const now = this.ctx.currentTime + idx * 0.08;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, now);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.23);
+                    });
+                } catch (e) {}
+            }
+
+            playShuttleWhoosh() {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(185, now);
+                    osc.frequency.exponentialRampToValueAtTime(430, now + 0.14);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.27);
+                    gain.gain.setValueAtTime(0.01, now);
+                    gain.gain.linearRampToValueAtTime(0.14, now + 0.11);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.29);
+                } catch (e) {}
+            }
+
+            playBeaterImpact(isRowMatch) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const beatOsc = this.ctx.createOscillator();
+                    const beatGain = this.ctx.createGain();
+                    beatOsc.type = 'triangle';
+                    beatOsc.frequency.setValueAtTime(165, now);
+                    beatOsc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+                    beatGain.gain.setValueAtTime(0.35, now);
+                    beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    beatOsc.connect(beatGain);
+                    beatGain.connect(this.ctx.destination);
+                    beatOsc.start(now);
+                    beatOsc.stop(now + 0.19);
+
+                    if (isRowMatch) {
+                        const chime = this.ctx.createOscillator();
+                        const chimeGain = this.ctx.createGain();
+                        chime.type = 'sine';
+                        chime.frequency.setValueAtTime(660, now + 0.05);
+                        chime.frequency.setValueAtTime(880, now + 0.12);
+                        chimeGain.gain.setValueAtTime(0.12, now + 0.05);
+                        chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+                        chime.connect(chimeGain);
+                        chimeGain.connect(this.ctx.destination);
+                        chime.start(now + 0.05);
+                        chime.stop(now + 0.35);
+                    } else {
+                        const errOsc = this.ctx.createOscillator();
+                        const errGain = this.ctx.createGain();
+                        errOsc.type = 'sawtooth';
+                        errOsc.frequency.setValueAtTime(190, now + 0.05);
+                        errOsc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+                        errGain.gain.setValueAtTime(0.14, now + 0.05);
+                        errGain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+                        errOsc.connect(errGain);
+                        errGain.connect(this.ctx.destination);
+                        errOsc.start(now + 0.05);
+                        errOsc.stop(now + 0.31);
+                    }
+                } catch (e) {}
+            }
+
+            playWinFanfare() {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                        const now = this.ctx.currentTime + idx * 0.1;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.36);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        const sound = new LoomSoundEngine();
+
+        const THREAD_PALETTE = {
+            O: { name: 'ส้มทอง', shortName: 'ส้ม', hex: '#e67e22' },
+            C: { name: 'ครีมงาช้าง', shortName: 'ครีม', hex: '#fef3c7' },
+            B: { name: 'ฟ้าคราม', shortName: 'ฟ้า', hex: '#38bdf8' },
+            R: { name: 'แดงชาด', shortName: 'แดง', hex: '#ef4444' },
+            G: { name: 'เขียวมรกต', shortName: 'เขียว', hex: '#10b981' }
+        };
+
+        const MAX_LEVELS = 300;
+        const STORAGE_KEY = 'jacquard_loom_classic_300_v1';
+
+        /* Mulberry32 Deterministic Seeded PRNG */
+        function mulberry32(seed) {
+            let a = (seed * 2654435761) >>> 0;
+            return function () {
+                a |= 0;
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        /* Forward Loom Generation: ทุกแถวทอได้จริง 100% (1 แถวมีด้ายพุ่งสีเดียว) */
+        function buildLevelFromPicks(def) {
+            const targetPattern = def.picks.map(pick => {
+                const weftCode = def.wefts[pick.weftIndex];
+                return pick.lifts.map(liftVal => (liftVal === 1 ? 'W' : weftCode));
+            });
+
+            return {
+                levelNumber: def.levelNumber,
+                shortTitle: def.shortTitle,
+                title: def.title,
+                warpColors: def.warps,
+                availableWefts: def.wefts,
+                starThresholds: def.starThresholds,
+                picks: def.picks,
+                pattern: targetPattern
+            };
+        }
+
+        const CORE_LEVEL_DEFINITIONS = [
+            {
+                levelNumber: 1,
+                shortTitle: 'ด่าน 1',
+                title: 'ด่าน #1: ลายขัดพื้นฐาน (1 สี)',
+                warps: ['O', 'O', 'O', 'O', 'O', 'O'],
+                wefts: ['C'],
+                starThresholds: { three: 25, two: 45 },
+                picks: [
+                    { weftIndex: 0, lifts: [0, 1, 0, 1, 0, 1] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 0, 1, 0, 1] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 0, 1, 0, 1] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 0, 1, 0] }
+                ]
+            },
+            {
+                levelNumber: 2,
+                shortTitle: 'ด่าน 2',
+                title: 'ด่าน #2: ลายตารางหมากรุก (1 สี)',
+                warps: ['O', 'O', 'B', 'B', 'O', 'O'],
+                wefts: ['C'],
+                starThresholds: { three: 30, two: 55 },
+                picks: [
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] },
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] },
+                    { weftIndex: 0, lifts: [1, 1, 0, 0, 1, 1] },
+                    { weftIndex: 0, lifts: [1, 1, 0, 0, 1, 1] },
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] },
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] }
+                ]
+            },
+            {
+                levelNumber: 3,
+                shortTitle: 'ด่าน 3',
+                title: 'ด่าน #3: ลายทางคู่สี (1 สี)',
+                warps: ['O', 'B', 'O', 'B', 'O', 'B'],
+                wefts: ['C'],
+                starThresholds: { three: 35, two: 65 },
+                picks: [
+                    { weftIndex: 0, lifts: [1, 0, 1, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 0, 1, 0, 1] },
+                    { weftIndex: 0, lifts: [1, 1, 0, 0, 1, 1] },
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 0, 1, 0, 1] }
+                ]
+            },
+            {
+                levelNumber: 4,
+                shortTitle: 'ด่าน 4',
+                title: 'ด่าน #4: ลายยกดอกทแยงมุม (2 สี)',
+                warps: ['O', 'O', 'O', 'O', 'O', 'O'],
+                wefts: ['C', 'B'],
+                starThresholds: { three: 45, two: 80 },
+                picks: [
+                    { weftIndex: 0, lifts: [0, 0, 0, 0, 0, 1] },
+                    { weftIndex: 1, lifts: [0, 0, 0, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 0, 0, 1, 0, 0] },
+                    { weftIndex: 1, lifts: [0, 0, 1, 0, 0, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 0, 0, 0, 0] },
+                    { weftIndex: 1, lifts: [1, 0, 0, 0, 0, 0] }
+                ]
+            },
+            {
+                levelNumber: 5,
+                shortTitle: 'ด่าน 5',
+                title: 'ด่าน #5: ลายผ้าซิ่นสลับสี (2 สี)',
+                warps: ['O', 'B', 'O', 'O', 'B', 'O'],
+                wefts: ['C', 'B'],
+                starThresholds: { three: 50, two: 90 },
+                picks: [
+                    { weftIndex: 0, lifts: [1, 0, 1, 1, 0, 1] },
+                    { weftIndex: 1, lifts: [0, 1, 0, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 1, 1, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 1, 1, 1, 1, 0] },
+                    { weftIndex: 1, lifts: [0, 1, 0, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 1, 0, 1] }
+                ]
+            },
+            {
+                levelNumber: 6,
+                shortTitle: 'ด่าน 6',
+                title: 'ด่าน #6: ลายโคมเพชรล้านนา (2 สี)',
+                warps: ['O', 'R', 'O', 'O', 'R', 'O'],
+                wefts: ['C', 'B'],
+                starThresholds: { three: 55, two: 95 },
+                picks: [
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] },
+                    { weftIndex: 1, lifts: [0, 1, 0, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 1, 0, 1] },
+                    { weftIndex: 0, lifts: [1, 0, 1, 1, 0, 1] },
+                    { weftIndex: 1, lifts: [0, 1, 0, 0, 1, 0] },
+                    { weftIndex: 0, lifts: [0, 0, 1, 1, 0, 0] }
+                ]
+            }
+        ];
+
+        const MOTIF_TITLES_TIER1 = ['ลายขั้นบันได', 'ลายริ้วผ้าทอ', 'ลายตารางแก้ว', 'ลายพิกุลคู่', 'ลายคลื่นน้ำไหล'];
+        const MOTIF_TITLES_TIER2 = ['ลายกาบกล้วย', 'ลายขอเจ้าฟ้า', 'ลายนกยูงรำแพน', 'ลายจกโบราณ', 'ลายโคมสิบสอง'];
+        const MOTIF_TITLES_TIER3 = ['ลายหงส์เหมราช', 'ลายนาคเกี้ยว', 'ลายราชวัตรหลวง', 'ลายจักรพรรดิ', 'ลายบรมครู'];
+
+        function getLevelData(levelNum) {
+            const safeNum = Math.max(1, Math.min(MAX_LEVELS, Math.floor(Number(levelNum) || 1)));
+            if (safeNum <= CORE_LEVEL_DEFINITIONS.length) {
+                return buildLevelFromPicks(CORE_LEVEL_DEFINITIONS[safeNum - 1]);
+            }
+
+            const rng = mulberry32(safeNum * 7919 + 104729);
+            const pickItem = (arr) => arr[Math.floor(rng() * arr.length)];
+
+            let wefts;
+            let warpPools;
+            let titlePrefix;
+            let threeStarSec;
+
+            if (safeNum <= 25) {
+                wefts = (safeNum % 3 === 0) ? ['C'] : ['C', 'B'];
+                warpPools = [
+                    ['O', 'O', 'B', 'B', 'O', 'O'],
+                    ['O', 'B', 'O', 'B', 'O', 'B'],
+                    ['O', 'R', 'O', 'O', 'R', 'O'],
+                    ['B', 'O', 'O', 'O', 'O', 'B']
+                ];
+                titlePrefix = pickItem(MOTIF_TITLES_TIER1);
+                threeStarSec = wefts.length === 1 ? 34 : 46;
+            } else if (safeNum <= 120) {
+                wefts = pickItem([['C', 'B'], ['C', 'G'], ['C', 'R']]);
+                warpPools = [
+                    ['O', 'B', 'O', 'O', 'B', 'O'],
+                    ['O', 'R', 'O', 'O', 'R', 'O'],
+                    ['B', 'O', 'R', 'R', 'O', 'B'],
+                    ['O', 'G', 'B', 'B', 'G', 'O'],
+                    ['R', 'O', 'B', 'O', 'R', 'B']
+                ];
+                titlePrefix = pickItem(MOTIF_TITLES_TIER2);
+                threeStarSec = 42;
+            } else {
+                wefts = pickItem([['C', 'B'], ['C', 'R'], ['C', 'G'], ['B', 'R']]);
+                warpPools = [
+                    ['O', 'R', 'B', 'G', 'R', 'O'],
+                    ['B', 'O', 'R', 'G', 'O', 'B'],
+                    ['O', 'G', 'R', 'B', 'O', 'R'],
+                    ['R', 'B', 'O', 'G', 'B', 'R'],
+                    ['O', 'B', 'G', 'R', 'B', 'O']
+                ];
+                titlePrefix = pickItem(MOTIF_TITLES_TIER3);
+                threeStarSec = 36;
+            }
+
+            const warps = pickItem(warpPools);
+            const isSymmetricPattern = safeNum <= 120 || rng() < 0.45;
+            const picks = [];
+
+            for (let r = 0; r < 6; r++) {
+                let weftIndex = 0;
+                if (wefts.length > 1) {
+                    if (r === 0) {
+                        weftIndex = rng() < 0.65 ? 0 : 1;
+                    } else {
+                        const prevWeft = picks[r - 1].weftIndex;
+                        weftIndex = rng() < 0.68 ? (1 - prevWeft) : prevWeft;
+                    }
+                }
+
+                let lifts;
+                if (isSymmetricPattern) {
+                    const h0 = rng() < 0.48 ? 1 : 0;
+                    const h1 = rng() < 0.48 ? 1 : 0;
+                    const h2 = rng() < 0.48 ? 1 : 0;
+                    lifts = [h0, h1, h2, h2, h1, h0];
+                } else {
+                    lifts = [
+                        rng() < 0.48 ? 1 : 0,
+                        rng() < 0.48 ? 1 : 0,
+                        rng() < 0.48 ? 1 : 0,
+                        rng() < 0.48 ? 1 : 0,
+                        rng() < 0.48 ? 1 : 0,
+                        rng() < 0.48 ? 1 : 0
+                    ];
+                }
+
+                const sumLifts = lifts.reduce((acc, v) => acc + v, 0);
+                if (sumLifts === 0) {
+                    const idx1 = Math.floor(rng() * 3);
+                    lifts[idx1] = 1;
+                    if (isSymmetricPattern) lifts[5 - idx1] = 1;
+                } else if (sumLifts === 6) {
+                    const idx0 = Math.floor(rng() * 3);
+                    lifts[idx0] = 0;
+                    if (isSymmetricPattern) lifts[5 - idx0] = 0;
+                }
+
+                picks.push({ weftIndex, lifts });
+            }
+
+            return buildLevelFromPicks({
+                levelNumber: safeNum,
+                shortTitle: `ด่าน ${safeNum}`,
+                title: `ด่าน #${safeNum}: ${titlePrefix} (${wefts.length} สี)`,
+                warps,
+                wefts,
+                starThresholds: { three: threeStarSec, two: threeStarSec + 35 },
+                picks
+            });
+        }
+
+        // สถานะเกม
+        let currentLevelNumber = 1;
+        let activeLevelData = getLevelData(1);
+
+        let heddleStates = [false, false, false, false, false, false];
+        let selectedWeft = 'C';
+        let wovenRows = [];
+        let shuttleHomeSides = {};
+        let isBusy = false;
+
+        let timerInterval = null;
+        let timerStartTime = null;
+        let elapsedSeconds = 0;
+        let isTimerRunning = false;
+        let totalMistakes = 0;
+        let totalHintsUsed = 0;
+        let lastShareSummaryText = '';
+        let isMistakeReverting = false;
+        let mistakeRevertTimer = null;
+        let isHinting = false;
+        let hintTimerInterval = null;
+        let hintedShuttleCode = null;
+        let safetyWatchdogTimer = null;
+        let isInitialized = false;
+
+        let lastHeddleTapTimes = [0, 0, 0, 0, 0, 0];
+        let lastShuttleActionTime = 0;
+        let lastHintTapTime = 0;
+
+        // DOM Elements
+        let levelBadgeTextEl = null;
+        let levelBadgeStatusEl = null;
+        let targetGridEl = null;
+        let targetWarpGuidesEl = null;
+        let loomHintBannerEl = null;
+        let warpContainerEl = null;
+        let wovenBoardEl = null;
+        let heddleButtonsEl = null;
+        let heddleLabelsEl = null;
+        let shuttleSpritesContainerEl = null;
+        let legendWarpSwatchEl = null;
+        let legendWeftSwatchEl = null;
+        let rowProgressTextEl = null;
+        let levelSubtitleEl = null;
+        let elapsedTimerTextEl = null;
+        let starGoalHintEl = null;
+        let liveStarIndicatorEl = null;
+        let bestTimeBadgeEl = null;
+        let resultModalEl = null;
+        let levelJumpModalEl = null;
+        let levelJumpInputEl = null;
+        let btnHintRowEl = null;
+
+        function getSavedRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveLevelRecord(levelNum, timeSec, stars, isCleanRun) {
+            try {
+                const records = getSavedRecords();
+                const key = String(levelNum);
+                const prev = records[key];
+                const bestTime = prev && typeof prev.bestTime === 'number'
+                    ? Math.min(prev.bestTime, timeSec)
+                    : timeSec;
+                const isNewBestTime = !prev || timeSec < prev.bestTime;
+                const bestStars = prev && typeof prev.bestStars === 'number'
+                    ? Math.max(prev.bestStars, stars)
+                    : stars;
+                const cleanRun = Boolean((prev && prev.cleanRun) || isCleanRun);
+
+                records[key] = { bestTime, bestStars, cleanRun, updatedAt: Date.now() };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                return { bestTime, bestStars, cleanRun, isNewBestTime };
+            } catch (e) {
+                return { bestTime: timeSec, bestStars: stars, cleanRun: isCleanRun, isNewBestTime: true };
+            }
+        }
+
+        function formatTime(sec) {
+            const safeSec = Math.max(0, Number(sec) || 0);
+            const mins = Math.floor(safeSec / 60);
+            const rem = safeSec % 60;
+            const mm = String(mins).padStart(2, '0');
+            const ss = rem < 10 ? '0' + rem.toFixed(1) : rem.toFixed(1);
+            return `${mm}:${ss}`;
+        }
+
+        function updateTimerUI() {
+            if (!elapsedTimerTextEl || !liveStarIndicatorEl) return;
+            elapsedTimerTextEl.textContent = formatTime(elapsedSeconds);
+            const cleanSoFar = totalMistakes === 0 && totalHintsUsed === 0;
+            if (cleanSoFar && elapsedSeconds <= activeLevelData.starThresholds.three) {
+                liveStarIndicatorEl.textContent = '⭐⭐⭐';
+            } else if (elapsedSeconds <= activeLevelData.starThresholds.two) {
+                liveStarIndicatorEl.textContent = '⭐⭐☆';
+            } else {
+                liveStarIndicatorEl.textContent = '⭐☆☆';
+            }
+        }
+
+        function startTimer() {
+            if (isTimerRunning) return;
+            isTimerRunning = true;
+            timerStartTime = performance.now() - elapsedSeconds * 1000;
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                elapsedSeconds = (performance.now() - timerStartTime) / 1000;
+                updateTimerUI();
+            }, 100);
+        }
+
+        function stopTimer() {
+            isTimerRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            if (timerStartTime !== null) {
+                elapsedSeconds = Math.max(0, (performance.now() - timerStartTime) / 1000);
+            }
+            updateTimerUI();
+        }
+
+        function resetTimer() {
+            isTimerRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            timerStartTime = null;
+            elapsedSeconds = 0;
+            updateTimerUI();
+        }
+
+        function ensureTimerStarted() {
+            if (!isTimerRunning && wovenRows.length < 6) {
+                startTimer();
+            }
+        }
+
+        function resolveThreadHex(code, colIdx) {
+            if (code === 'W') {
+                const warpKey = activeLevelData.warpColors[colIdx] || 'O';
+                return (THREAD_PALETTE[warpKey] || THREAD_PALETTE.O).hex;
+            }
+            return (THREAD_PALETTE[code] || THREAD_PALETTE.C).hex;
+        }
+
+        function updateLevelNavHeader() {
+            const records = getSavedRecords();
+            const rec = records[String(currentLevelNumber)];
+            if (levelBadgeTextEl) {
+                levelBadgeTextEl.textContent = `ด่าน ${currentLevelNumber} / ${MAX_LEVELS}`;
+            }
+            if (levelBadgeStatusEl) {
+                if (rec) {
+                    const starStr = '★'.repeat(rec.bestStars || 1);
+                    levelBadgeStatusEl.textContent = `${starStr}${rec.cleanRun ? ' คลีน' : ''}`;
+                } else {
+                    levelBadgeStatusEl.textContent = '';
+                }
+            }
+        }
+
+        function loadLevel(levelNum) {
+            const targetNum = Math.max(1, Math.min(MAX_LEVELS, Math.floor(Number(levelNum) || 1)));
+            currentLevelNumber = targetNum;
+            activeLevelData = getLevelData(targetNum);
+            initBoardState(targetNum);
+        }
+
+        function jumpToRandomLevel() {
+            let nextRnd = Math.floor(Math.random() * MAX_LEVELS) + 1;
+            if (nextRnd === currentLevelNumber) {
+                nextRnd = (nextRnd % MAX_LEVELS) + 1;
+            }
+            loadLevel(nextRnd);
+        }
+
+        function clearAllAsyncTimers() {
+            if (hintTimerInterval) {
+                clearInterval(hintTimerInterval);
+                hintTimerInterval = null;
+            }
+            if (mistakeRevertTimer) {
+                clearTimeout(mistakeRevertTimer);
+                mistakeRevertTimer = null;
+            }
+            if (safetyWatchdogTimer) {
+                clearTimeout(safetyWatchdogTimer);
+                safetyWatchdogTimer = null;
+            }
+        }
+
+        function armSafetyWatchdog(timeoutMs = 5200) {
+            if (safetyWatchdogTimer) {
+                clearTimeout(safetyWatchdogTimer);
+            }
+            safetyWatchdogTimer = setTimeout(() => {
+                if (isBusy || isHinting || isMistakeReverting) {
+                    clearAllAsyncTimers();
+                    isBusy = false;
+                    isHinting = false;
+                    isMistakeReverting = false;
+                    setDefaultHintBanner();
+                    updateHintButtonState();
+                    renderWovenBoard();
+                }
+            }, timeoutMs);
+        }
+
+        function updateLegendSwatches() {
+            if (legendWarpSwatchEl) {
+                const firstWarp = activeLevelData.warpColors[0] || 'O';
+                legendWarpSwatchEl.style.backgroundColor = (THREAD_PALETTE[firstWarp] || THREAD_PALETTE.O).hex;
+            }
+            if (legendWeftSwatchEl) {
+                const info = THREAD_PALETTE[selectedWeft] || THREAD_PALETTE.C;
+                legendWeftSwatchEl.style.backgroundColor = info.hex;
+            }
+        }
+
+        function initBoardState(levelNum) {
+            clearAllAsyncTimers();
+            if (levelSubtitleEl) levelSubtitleEl.textContent = activeLevelData.title;
+            wovenRows = [];
+            heddleStates = [false, false, false, false, false, false];
+            selectedWeft = activeLevelData.availableWefts[0];
+            shuttleHomeSides = {};
+            activeLevelData.availableWefts.forEach((code, idx) => {
+                shuttleHomeSides[code] = idx === 0 ? 'left' : 'right';
+            });
+            isBusy = false;
+            isMistakeReverting = false;
+            isHinting = false;
+            hintedShuttleCode = null;
+            totalMistakes = 0;
+            totalHintsUsed = 0;
+            setDefaultHintBanner();
+            updateHintButtonState();
+            updateLegendSwatches();
+
+            resetTimer();
+            if (starGoalHintEl) starGoalHintEl.textContent = `เป้า 3★ ≤ ${activeLevelData.starThresholds.three}วิ`;
+            const saved = getSavedRecords()[String(levelNum)];
+            if (bestTimeBadgeEl) {
+                bestTimeBadgeEl.textContent = saved ? `สถิติ: ${formatTime(saved.bestTime)}` : 'สถิติ: --';
+            }
+
+            updateLevelNavHeader();
+            renderShuttleTracksLayout();
+            renderShuttleSprites(false);
+            renderTargetGrid();
+            renderWarpThreads();
+            renderHeddleButtons();
+            renderWovenBoard(false);
+            updateStatusText();
+        }
+
+        function renderShuttleTracksLayout() {
+            const tracksContainer = document.getElementById('shuttleTracksLines');
+            const leftDiv = document.getElementById('leftBoxDivider');
+            const leftTag = document.getElementById('leftBoxBottomTag');
+            const rightDiv = document.getElementById('rightBoxDivider');
+            const rightTag = document.getElementById('rightBoxBottomTag');
+            if (!tracksContainer) return;
+
+            const isDual = activeLevelData.availableWefts.length > 1;
+            if (isDual) {
+                tracksContainer.innerHTML = `
+                    <div class="absolute inset-x-1 top-[17px] h-1 bg-gradient-to-r from-amber-900/80 via-amber-500/45 to-amber-900/80 rounded-full"></div>
+                    <div class="absolute inset-x-1 top-[43px] h-1 bg-gradient-to-r from-sky-900/80 via-sky-400/45 to-sky-900/80 rounded-full"></div>
+                `;
+                if (leftDiv) leftDiv.classList.remove('hidden');
+                if (leftTag) leftTag.classList.remove('hidden');
+                if (rightDiv) rightDiv.classList.remove('hidden');
+                if (rightTag) rightTag.classList.remove('hidden');
+            } else {
+                tracksContainer.innerHTML = `
+                    <div class="absolute inset-x-1 top-1/2 -translate-y-1/2 h-1.5 bg-gradient-to-r from-amber-950/75 via-amber-700/50 to-amber-950/75 rounded-full"></div>
+                `;
+                if (leftDiv) leftDiv.classList.add('hidden');
+                if (leftTag) leftTag.classList.add('hidden');
+                if (rightDiv) rightDiv.classList.add('hidden');
+                if (rightTag) rightTag.classList.add('hidden');
+            }
+        }
+
+        /* วาดแม่แบบ 6x6 ให้เป็นสีพื้นล้วนไร้เงา ป้องกันการเดาทางเส้นด้ายจากแนวเงา */
+        function renderTargetGrid() {
+            if (!targetGridEl || !targetWarpGuidesEl) return;
+            targetGridEl.innerHTML = '';
+            const patternMatrix = activeLevelData.pattern;
+
+            for (let visualRow = 0; visualRow < 6; visualRow++) {
+                const rowEl = document.createElement('div');
+                rowEl.className = 'pattern-row-6 relative';
+
+                for (let c = 0; c < 6; c++) {
+                    const code = patternMatrix[visualRow][c];
+                    const hex = resolveThreadHex(code, c);
+                    const isWarp = code === 'W';
+                    const cell = document.createElement('div');
+                    cell.className = 'target-flat-cell';
+                    cell.style.backgroundColor = hex;
+
+                    if (!isWarp) {
+                        if (c > 0 && patternMatrix[visualRow][c - 1] === code) cell.classList.add('merge-left');
+                        if (c < 5 && patternMatrix[visualRow][c + 1] === code) cell.classList.add('merge-right');
+                    } else {
+                        if (visualRow > 0 && patternMatrix[visualRow - 1][c] === 'W') cell.classList.add('merge-top');
+                        if (visualRow < 5 && patternMatrix[visualRow + 1][c] === 'W') cell.classList.add('merge-bottom');
+                    }
+
+                    rowEl.appendChild(cell);
+                }
+
+                targetGridEl.appendChild(rowEl);
+            }
+
+            targetWarpGuidesEl.innerHTML = '';
+            activeLevelData.warpColors.forEach(wColor => {
+                const info = THREAD_PALETTE[wColor] || THREAD_PALETTE.O;
+                const dot = document.createElement('div');
+                dot.className = 'h-2 rounded-full shadow-sm';
+                dot.style.backgroundColor = info.hex;
+                dot.title = `เส้นยืนสี${info.name}`;
+                targetWarpGuidesEl.appendChild(dot);
+            });
+        }
+
+        /* วาดผืนผ้าที่ทอเสร็จแล้วด้านบนของกี่ (ขอบล่างชิดแนวชายผ้า และม้วนเลื่อนขึ้นด้านบนทีละแถว) */
+        function renderWovenBoard(triggerTakeUpMotion = false) {
+            if (!wovenBoardEl) return;
+            const takeUpWrapperEl = document.getElementById('clothTakeUpWrapper');
+            if (takeUpWrapperEl && triggerTakeUpMotion) {
+                takeUpWrapperEl.classList.remove('cloth-take-up-animate');
+                void takeUpWrapperEl.offsetWidth;
+                takeUpWrapperEl.classList.add('cloth-take-up-animate');
+            }
+
+            wovenBoardEl.innerHTML = '';
+            const totalWoven = wovenRows.length;
+            if (totalWoven === 0) return;
+
+            const mistakePatternRow = isMistakeReverting && totalWoven > 0
+                ? activeLevelData.pattern[totalWoven - 1]
+                : null;
+
+            for (let r = 0; r < totalWoven; r++) {
+                const isMistakeRow = isMistakeReverting && r === totalWoven - 1;
+                const rowEl = document.createElement('div');
+                rowEl.className = `woven-row-grid ${
+                    isMistakeRow ? 'ring-2 ring-rose-400 rounded-lg bg-rose-500/20 mistake-row-shake p-0.5' : ''
+                }`;
+
+                for (let c = 0; c < 6; c++) {
+                    const code = wovenRows[r][c];
+                    const hex = resolveThreadHex(code, c);
+                    const isWarp = code === 'W';
+
+                    const cell = document.createElement('div');
+                    cell.className = `woven-cell-block ${isWarp ? 'warp-up-block' : 'weft-over-block'}`;
+                    cell.style.backgroundColor = hex;
+
+                    if (!isWarp) {
+                        if (c > 0 && wovenRows[r][c - 1] === code) cell.classList.add('merge-left');
+                        if (c < 5 && wovenRows[r][c + 1] === code) cell.classList.add('merge-right');
+                    } else {
+                        if (r > 0 && wovenRows[r - 1][c] === 'W') cell.classList.add('merge-top');
+                        if (r < totalWoven - 1 && wovenRows[r + 1][c] === 'W') cell.classList.add('merge-bottom');
+                    }
+
+                    if (isMistakeRow && mistakePatternRow && code !== mistakePatternRow[c]) {
+                        cell.classList.add('ring-2', 'ring-rose-500', 'z-10');
+                        const errBadge = document.createElement('span');
+                        errBadge.className = 'absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow pointer-events-none';
+                        errBadge.textContent = '✕';
+                        cell.appendChild(errBadge);
+                    }
+
+                    rowEl.appendChild(cell);
+                }
+                wovenBoardEl.appendChild(rowEl);
+            }
+        }
+
+        function isCurrentRowAlreadySolved() {
+            const currentRowIdx = wovenRows.length;
+            if (currentRowIdx >= 6) return true;
+            const pick = activeLevelData.picks[currentRowIdx];
+            const targetWeftCode = activeLevelData.availableWefts[pick.weftIndex];
+            const isLiftsMatched = pick.lifts.every((liftVal, idx) => Boolean(liftVal) === heddleStates[idx]);
+            return isLiftsMatched && hintedShuttleCode === targetWeftCode && selectedWeft === targetWeftCode;
+        }
+
+        function updateHintButtonState() {
+            if (!btnHintRowEl) return;
+            const alreadyMatched = isCurrentRowAlreadySolved();
+            const disabled = isBusy || isMistakeReverting || isHinting || wovenRows.length >= 6 || alreadyMatched;
+            btnHintRowEl.disabled = disabled;
+            btnHintRowEl.style.opacity = disabled ? '0.55' : '1';
+            btnHintRowEl.style.cursor = disabled ? 'not-allowed' : 'pointer';
+
+            if (!isHinting) {
+                btnHintRowEl.innerHTML = `
+                    <span class="pointer-events-none">💡 เฉลยแถวนี้</span>
+                    <span class="text-[10px] text-amber-200 font-normal pointer-events-none">(+6.5วิ)</span>
+                `;
+            }
+        }
+
+        function triggerRowHintWithPenalty() {
+            const now = performance.now();
+            if (now - lastHintTapTime < 200) return;
+            lastHintTapTime = now;
+
+            if (isBusy || isMistakeReverting || isHinting || wovenRows.length >= 6) return;
+            if (isCurrentRowAlreadySolved()) return;
+
+            ensureTimerStarted();
+            isBusy = true;
+            isHinting = true;
+            hintedShuttleCode = null;
+            totalHintsUsed++;
+            sound.playHintDecoding();
+            armSafetyWatchdog(5200);
+
+            if (timerStartTime !== null) {
+                timerStartTime -= 3000;
+            } else {
+                elapsedSeconds += 3.0;
+            }
+            updateTimerUI();
+
+            const decodeDurationMs = 3500;
+            const startMs = performance.now();
+
+            const updateDecodingVisuals = (pct) => {
+                const remainSec = Math.max(0, ((100 - pct) / 100) * (decodeDurationMs / 1000)).toFixed(1);
+                if (btnHintRowEl) {
+                    btnHintRowEl.disabled = true;
+                    btnHintRowEl.style.opacity = '0.85';
+                    btnHintRowEl.innerHTML = `<span class="pointer-events-none">⏳ กำลังถอดรหัส (${remainSec}วิ)...</span>`;
+                }
+                if (loomHintBannerEl) {
+                    loomHintBannerEl.className = 'text-center text-[11px] font-semibold text-amber-100 bg-amber-950/90 border border-amber-400/70 rounded-xl px-2.5 py-1 z-10 pointer-events-none transition-all';
+                    loomHintBannerEl.innerHTML = `
+                        <div>⏳ กำลังถอดรหัสบัตรเจาะรูเฉลย... (+6.5วิ | เหลือ ${remainSec}วิ)</div>
+                        <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden mt-1">
+                            <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400" style="width: ${pct}%"></div>
+                        </div>
+                    `;
+                }
+            };
+
+            updateDecodingVisuals(0);
+
+            if (hintTimerInterval) clearInterval(hintTimerInterval);
+
+            hintTimerInterval = setInterval(() => {
+                const elapsed = performance.now() - startMs;
+                const pct = Math.min(100, (elapsed / decodeDurationMs) * 100);
+                updateDecodingVisuals(pct);
+
+                if (pct >= 100) {
+                    clearInterval(hintTimerInterval);
+                    hintTimerInterval = null;
+                    applyCurrentRowSolution();
+                }
+            }, 60);
+        }
+
+        function applyCurrentRowSolution() {
+            if (safetyWatchdogTimer) {
+                clearTimeout(safetyWatchdogTimer);
+                safetyWatchdogTimer = null;
+            }
+
+            const currentRowIdx = wovenRows.length;
+            if (currentRowIdx >= 6) {
+                isHinting = false;
+                isBusy = false;
+                updateHintButtonState();
+                return;
+            }
+
+            const currentPick = activeLevelData.picks[currentRowIdx];
+            heddleStates = currentPick.lifts.map(liftVal => liftVal === 1);
+            const targetWeftCode = activeLevelData.availableWefts[currentPick.weftIndex] || activeLevelData.availableWefts[0];
+
+            selectedWeft = targetWeftCode;
+            hintedShuttleCode = targetWeftCode;
+            isHinting = false;
+            isBusy = false;
+
+            sound.playHintReady();
+            setDefaultHintBanner();
+            updateLegendSwatches();
+            renderWarpThreads();
+            renderHeddleButtons();
+            renderShuttleSprites(false);
+            updateHintButtonState();
+        }
+
+        function updateStatusText() {
+            if (!rowProgressTextEl) return;
+            const current = Math.min(wovenRows.length + 1, 6);
+            rowProgressTextEl.textContent = wovenRows.length >= 6 ? 'ครบ 6 / 6' : `แถว ${current} / 6`;
+        }
+
+        function setMistakeHintBanner() {
+            if (!loomHintBannerEl) return;
+            loomHintBannerEl.className = 'text-center text-[11px] font-semibold text-rose-200 bg-rose-950/90 border border-rose-400/65 rounded-xl px-2.5 py-1 z-10 pointer-events-none';
+            loomHintBannerEl.innerHTML = '❌ ลายไม่ตรงต้นแบบ! (+1.2วิ) กำลังย้อนแถวและดีดกระสวยกลับ...';
+        }
+
+        function setDefaultHintBanner() {
+            if (!loomHintBannerEl) return;
+            loomHintBannerEl.className = 'text-center text-[11px] text-indigo-200/95 z-10 pointer-events-none px-2 leading-tight';
+            if (hintedShuttleCode) {
+                const info = THREAD_PALETTE[hintedShuttleCode] || THREAD_PALETTE.C;
+                const laneIdx = activeLevelData.availableWefts.indexOf(hintedShuttleCode);
+                const laneName = activeLevelData.availableWefts.length > 1 ? (laneIdx === 0 ? 'รางบน' : 'รางล่าง') : '';
+                loomHintBannerEl.className = 'text-center text-[11px] font-semibold text-emerald-200 bg-emerald-950/90 border border-emerald-400/65 rounded-xl px-2.5 py-1 z-10 pointer-events-none';
+                loomHintBannerEl.innerHTML = `✨ จัดตะกอตามเฉลยแล้ว! แตะ <span class="text-amber-300 underline">กระสวย${laneName}สี${info.name}</span> เพื่อยิงข้ามฝั่งเลย`;
+                return;
+            }
+            if (activeLevelData.availableWefts.length > 1) {
+                loomHintBannerEl.innerHTML = 'ยกเส้นยืน แล้ว <span class="text-amber-300 font-semibold">แตะกระสวยรางบนหรือรางล่าง</span> เพื่อยิงข้ามฝั่ง';
+            } else {
+                loomHintBannerEl.innerHTML = 'ยกเส้นยืนด้านล่าง แล้ว <span class="text-amber-300 font-semibold">แตะที่กระสวยไม้</span> เพื่อยิงข้ามฝั่ง';
+            }
+        }
+
+        function renderWarpThreads() {
+            if (!warpContainerEl) return;
+            warpContainerEl.innerHTML = '';
+            activeLevelData.warpColors.forEach((colorKey, idx) => {
+                const info = THREAD_PALETTE[colorKey] || THREAD_PALETTE.O;
+                const isUp = heddleStates[idx];
+                const col = document.createElement('div');
+                col.className = 'flex justify-center h-full pointer-events-none';
+
+                const line = document.createElement('div');
+                line.id = `warp-line-${idx}`;
+                line.className = `warp-line h-full rounded-full pointer-events-none ${isUp ? 'warp-up' : 'warp-down'}`;
+                line.style.background = info.hex;
+                line.style.color = info.hex;
+
+                col.appendChild(line);
+                warpContainerEl.appendChild(col);
+            });
+        }
+
+        function toggleHeddle(idx) {
+            if (isBusy || isMistakeReverting || isHinting || wovenRows.length >= 6) return;
+            const now = performance.now();
+            if (now - lastHeddleTapTimes[idx] < 130) return;
+            lastHeddleTapTimes[idx] = now;
+
+            ensureTimerStarted();
+            heddleStates[idx] = !heddleStates[idx];
+            sound.playHeddleToggle(heddleStates[idx]);
+
+            renderWarpThreads();
+            renderHeddleButtons();
+            updateHintButtonState();
+        }
+
+        function renderHeddleButtons() {
+            if (!heddleButtonsEl || !heddleLabelsEl) return;
+            heddleButtonsEl.innerHTML = '';
+            heddleLabelsEl.innerHTML = '';
+
+            heddleStates.forEach((isUp, idx) => {
+                const warpColorKey = activeLevelData.warpColors[idx];
+                const warpInfo = THREAD_PALETTE[warpColorKey] || THREAD_PALETTE.O;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('aria-label', `ยกตะกอเส้นยืนที่ ${idx + 1}`);
+                btn.className = `heddle-btn w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 flex flex-col items-center justify-center font-bold text-xs cursor-pointer ${
+                    isUp ? 'active' : 'inactive'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-[9px] leading-none pointer-events-none">${isUp ? '▲' : '▼'}</span>
+                    <span class="text-[10px] leading-tight pointer-events-none">${isUp ? 'ยก' : 'ลง'}</span>
+                `;
+
+                btn.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleHeddle(idx);
+                }, { passive: false });
+
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleHeddle(idx);
+                });
+
+                heddleButtonsEl.appendChild(btn);
+
+                const lbl = document.createElement('div');
+                lbl.className = 'text-[9px] text-indigo-200 truncate font-medium pointer-events-none';
+                lbl.textContent = `${idx + 1}:${warpInfo.shortName}`;
+                heddleLabelsEl.appendChild(lbl);
+            });
+        }
+
+        function renderShuttleSprites(animate = true) {
+            if (!shuttleSpritesContainerEl) return;
+            shuttleSpritesContainerEl.innerHTML = '';
+            const wefts = activeLevelData.availableWefts;
+            const isDual = wefts.length > 1;
+
+            wefts.forEach((code, idx) => {
+                const info = THREAD_PALETTE[code] || THREAD_PALETTE.C;
+                const isSelected = selectedWeft === code;
+                const isHinted = hintedShuttleCode === code;
+                const homeSide = shuttleHomeSides[code] || (idx === 0 ? 'left' : 'right');
+
+                const topPx = isDual ? (idx === 0 ? 3 : 31) : 17;
+                const strokeColor = isHinted ? '#34d399' : (isSelected ? '#fde047' : '#78350f');
+                const strokeWidth = (isHinted || isSelected) ? '2.4' : '1.4';
+
+                const sprite = document.createElement('div');
+                sprite.id = `shuttle-sprite-${code}`;
+                sprite.className = `shuttle-sprite absolute flex items-center justify-center cursor-pointer pointer-events-auto py-0.5 ${
+                    isHinted ? 'shuttle-hint-target' : (isSelected ? 'shuttle-selected' : 'shuttle-ready')
+                }`;
+                sprite.title = `แตะเพื่อยิงกระสวย${isDual ? (idx === 0 ? 'รางบน' : 'รางล่าง') : ''} ด้ายสี${info.name}`;
+
+                sprite.style.top = `${topPx}px`;
+                sprite.style.transition = animate
+                    ? 'left 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease'
+                    : 'none';
+                sprite.style.left = homeSide === 'left' ? '0px' : 'calc(100% - 52px)';
+
+                const flipScale = homeSide === 'left' ? 1 : -1;
+                const woodGradId = `woodGrad_${code}_${idx}`;
+                const woodGrainId = `woodGrain_${code}_${idx}`;
+
+                const hintBadgeHtml = isHinted
+                    ? `<span class="absolute -top-5 ${homeSide === 'left' ? 'left-0' : 'right-0'} px-2 py-0.5 rounded-md bg-emerald-400 text-slate-950 font-bold text-[10px] whitespace-nowrap shadow-md pointer-events-none animate-bounce z-30">${homeSide === 'left' ? '👈 แตะยิง!' : 'แตะยิง! 👉'}</span>`
+                    : '';
+
+                sprite.innerHTML = `
+                    ${hintBadgeHtml}
+                    <div class="shuttle-boat-graphic pointer-events-none transition-transform duration-150" style="transform: scaleX(${flipScale});">
+                        <svg class="pointer-events-none" width="52" height="24" viewBox="0 0 76 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M2 16C13 4 28 2.5 38 2.5C48 2.5 63 4 74 16C63 28 48 29.5 38 29.5C28 29.5 13 28 2 16Z" fill="url(#${woodGradId})" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+                            <path d="M12 12C26 7.5 50 7.5 64 12" stroke="url(#${woodGrainId})" stroke-width="1" stroke-linecap="round"/>
+                            <path d="M12 20C26 24.5 50 24.5 64 20" stroke="url(#${woodGrainId})" stroke-width="1" stroke-linecap="round"/>
+                            <rect x="20" y="9.5" width="36" height="13" rx="6.5" fill="#271307" stroke="#451a03" stroke-width="1"/>
+                            <line x1="17" y1="16" x2="59" y2="16" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+                            <rect x="23" y="11" width="30" height="10" rx="5" fill="${info.hex}"/>
+                            <path d="M28 11.5V20.5M34 11.5V20.5M42 11.5V20.5M48 11.5V20.5" stroke="rgba(0,0,0,0.18)" stroke-width="1"/>
+                            <circle cx="64" cy="16" r="2" fill="#451a03" stroke="#d97706" stroke-width="0.8"/>
+                            <defs>
+                                <linearGradient id="${woodGradId}" x1="2" y1="2.5" x2="74" y2="29.5" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#d97706"/>
+                                    <stop offset="0.35" stop-color="#b45309"/>
+                                    <stop offset="0.7" stop-color="#92400e"/>
+                                    <stop offset="1" stop-color="#78350f"/>
+                                </linearGradient>
+                                <linearGradient id="${woodGrainId}" x1="10" y1="12" x2="66" y2="20" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#fef3c7" stop-opacity="0.35"/>
+                                    <stop stop-color="#451a03" stop-opacity="0.4"/>
+                                    <stop offset="1" stop-color="#fef3c7" stop-opacity="0.3"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                `;
+
+                const handleShuttleTap = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const now = performance.now();
+                    if (now - lastShuttleActionTime < 180) return;
+                    lastShuttleActionTime = now;
+                    if (isBusy || isMistakeReverting || isHinting || wovenRows.length >= 6) return;
+                    selectedWeft = code;
+                    updateLegendSwatches();
+                    updateHintButtonState();
+                    throwShuttle(code);
+                };
+
+                sprite.addEventListener('touchend', handleShuttleTap, { passive: false });
+                sprite.addEventListener('click', handleShuttleTap);
+
+                shuttleSpritesContainerEl.appendChild(sprite);
+            });
+        }
+
+        /* ฟันหวีไม้ตีขึ้นมาอัดเส้นด้ายพุ่งที่ตำแหน่งแนวชายผ้า (Fell Line) คงที่เสมอ */
+        function animateReedBeat(isRowPerfect, onBeatComplete) {
+            const reedEl = document.getElementById('beater');
+            const targetBeatOffset = -34;
+
+            sound.playBeaterImpact(isRowPerfect);
+
+            if (reedEl) {
+                reedEl.style.transition = 'transform 0.13s cubic-bezier(0.16, 1, 0.3, 1)';
+                reedEl.style.transform = `translateY(calc(-50% + ${targetBeatOffset}px)) scaleY(1.06)`;
+            }
+
+            setTimeout(() => {
+                if (reedEl) {
+                    reedEl.style.transition = 'transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)';
+                    reedEl.style.transform = 'translateY(-50%) scaleY(1)';
+                }
+                setTimeout(() => {
+                    if (onBeatComplete) onBeatComplete();
+                }, 130);
+            }, 130);
+        }
+
+        function throwShuttle(forcedWeftCode = null) {
+            if (isBusy || isMistakeReverting || isHinting || wovenRows.length >= 6) return;
+            ensureTimerStarted();
+            isBusy = true;
+            hintedShuttleCode = null;
+            updateHintButtonState();
+            armSafetyWatchdog(3500);
+
+            const activeCode = forcedWeftCode || selectedWeft;
+            selectedWeft = activeCode;
+            updateLegendSwatches();
+
+            const newRow = heddleStates.map(isUp => (isUp ? 'W' : activeCode));
+            const targetPatternRowIdx = wovenRows.length;
+            const targetRow = activeLevelData.pattern[targetPatternRowIdx];
+            const isRowPerfect = newRow.every((val, idx) => val === targetRow[idx]);
+
+            const previousSide = shuttleHomeSides[activeCode] || 'left';
+            const nextSide = previousSide === 'left' ? 'right' : 'left';
+            const nextLeft = nextSide === 'left' ? '0px' : 'calc(100% - 52px)';
+            const nextFlipScale = nextSide === 'left' ? 1 : -1;
+
+            shuttleHomeSides[activeCode] = nextSide;
+
+            const spriteEl = document.getElementById(`shuttle-sprite-${activeCode}`);
+            const graphicEl = spriteEl ? spriteEl.querySelector('.shuttle-boat-graphic') : null;
+            if (spriteEl) {
+                spriteEl.style.transition = 'left 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease';
+                spriteEl.style.left = nextLeft;
+            }
+            if (graphicEl) {
+                graphicEl.style.transform = `scaleX(${previousSide === 'left' ? 1 : -1}) scale(1.06)`;
+            }
+
+            sound.playShuttleWhoosh();
+
+            setTimeout(() => {
+                if (graphicEl) {
+                    graphicEl.style.transform = `scaleX(${nextFlipScale}) scale(1)`;
+                }
+
+                animateReedBeat(isRowPerfect, () => {
+                    wovenRows.push(newRow);
+                    heddleStates = [false, false, false, false, false, false];
+                    renderWarpThreads();
+                    renderHeddleButtons();
+                    renderShuttleSprites(false);
+
+                    if (!isRowPerfect) {
+                        totalMistakes++;
+                        if (timerStartTime !== null) {
+                            timerStartTime -= 1200;
+                        } else {
+                            elapsedSeconds += 1.2;
+                        }
+                        updateTimerUI();
+
+                        isMistakeReverting = true;
+                        setMistakeHintBanner();
+                        renderWovenBoard(false);
+                        isBusy = false;
+                        updateHintButtonState();
+                        armSafetyWatchdog(2500);
+
+                        mistakeRevertTimer = setTimeout(() => {
+                            mistakeRevertTimer = null;
+                            if (safetyWatchdogTimer) {
+                                clearTimeout(safetyWatchdogTimer);
+                                safetyWatchdogTimer = null;
+                            }
+                            if (!isMistakeReverting) return;
+                            wovenRows.pop();
+                            shuttleHomeSides[activeCode] = previousSide;
+                            sound.playHeddleToggle(false);
+
+                            isMistakeReverting = false;
+                            isBusy = false;
+                            setDefaultHintBanner();
+                            renderTargetGrid();
+                            renderShuttleSprites(true);
+                            renderWovenBoard(false);
+                            updateStatusText();
+                            updateHintButtonState();
+                        }, 1100);
+                        return;
+                    }
+
+                    if (safetyWatchdogTimer) {
+                        clearTimeout(safetyWatchdogTimer);
+                        safetyWatchdogTimer = null;
+                    }
+                    setDefaultHintBanner();
+                    renderTargetGrid();
+                    renderWovenBoard(true);
+                    updateStatusText();
+                    isBusy = false;
+                    updateHintButtonState();
+
+                    if (wovenRows.length === 6) {
+                        stopTimer();
+                        setTimeout(showLevelCompleteModal, 300);
+                    }
+                });
+            }, 270);
+        }
+
+        function hideResultModal() {
+            if (!resultModalEl) return;
+            resultModalEl.classList.add('hidden');
+            resultModalEl.classList.remove('flex');
+        }
+
+        function showLevelCompleteModal() {
+            if (!resultModalEl) return;
+            let correctCells = 0;
+
+            const compareTargetEl = document.getElementById('compareTarget');
+            const comparePlayerEl = document.getElementById('comparePlayer');
+            if (compareTargetEl) compareTargetEl.innerHTML = '';
+            if (comparePlayerEl) comparePlayerEl.innerHTML = '';
+
+            const targetMatrix = activeLevelData.pattern.map(row => [...row]);
+            const playerMatrix = wovenRows.map(row => [...row]);
+
+            for (let visualRow = 0; visualRow < 6; visualRow++) {
+                for (let c = 0; c < 6; c++) {
+                    const tCode = targetMatrix[visualRow][c];
+                    const pCode = playerMatrix[visualRow][c];
+                    if (tCode === pCode) correctCells++;
+
+                    if (compareTargetEl) {
+                        const tCell = document.createElement('div');
+                        tCell.className = `w-5 h-3.5 rounded-sm ${tCode === 'W' ? 'is-warp' : 'is-weft'}`;
+                        tCell.style.backgroundColor = resolveThreadHex(tCode, c);
+                        compareTargetEl.appendChild(tCell);
+                    }
+
+                    if (comparePlayerEl) {
+                        const pCell = document.createElement('div');
+                        pCell.className = `w-5 h-3.5 rounded-sm ${pCode === 'W' ? 'is-warp' : 'is-weft'} ${tCode !== pCode ? 'ring-1 ring-rose-500' : ''}`;
+                        pCell.style.backgroundColor = resolveThreadHex(pCode, c);
+                        comparePlayerEl.appendChild(pCell);
+                    }
+                }
+            }
+
+            const isCleanRun = totalMistakes === 0 && totalHintsUsed === 0;
+            let earnedStars = 1;
+            if (isCleanRun && elapsedSeconds <= activeLevelData.starThresholds.three) {
+                earnedStars = 3;
+            } else if (elapsedSeconds <= activeLevelData.starThresholds.two) {
+                earnedStars = 2;
+            }
+
+            let bestTimeDisplay = formatTime(elapsedSeconds);
+            let isRecordBroken = false;
+            if (correctCells === 36) {
+                const record = saveLevelRecord(currentLevelNumber, elapsedSeconds, earnedStars, isCleanRun);
+                bestTimeDisplay = formatTime(record.bestTime);
+                isRecordBroken = record.isNewBestTime;
+                if (bestTimeBadgeEl) bestTimeBadgeEl.textContent = `สถิติ: ${bestTimeDisplay}`;
+                updateLevelNavHeader();
+            }
+
+            const starsStr = earnedStars === 3 ? '⭐⭐⭐' : (earnedStars === 2 ? '⭐⭐☆' : '⭐☆☆');
+            const resultStarsEl = document.getElementById('resultStars');
+            const weaverRankBadgeEl = document.getElementById('weaverRankBadge');
+            const resultTitleEl = document.getElementById('resultTitle');
+            const resultDescEl = document.getElementById('resultDesc');
+
+            if (resultStarsEl) resultStarsEl.textContent = starsStr;
+            if (resultTitleEl) resultTitleEl.textContent = `ผ่านด่าน #${currentLevelNumber} สำเร็จ!`;
+
+            if (earnedStars === 3 && isCleanRun) {
+                sound.playWinFanfare();
+                if (weaverRankBadgeEl) weaverRankBadgeEl.textContent = 'ปรมาจารย์ช่างทอ';
+                if (resultDescEl) {
+                    resultDescEl.textContent = isRecordBroken
+                        ? '🎉 ทำลายสถิติเวลาที่ดีที่สุดของด่านนี้!'
+                        : 'ทอคลีน 100% ไร้ที่ติและทำเวลาได้ระดับ 3 ดาว!';
+                }
+            } else if (earnedStars >= 2) {
+                sound.playWinFanfare();
+                if (weaverRankBadgeEl) weaverRankBadgeEl.textContent = 'ช่างทอฝีมือดี';
+                if (resultDescEl) {
+                    resultDescEl.textContent = isCleanRun
+                        ? `ทอคลีนไม่ผิดเลย! เร่งเวลาให้ต่ำกว่า ${activeLevelData.starThresholds.three}วิ เพื่อคว้า 3 ดาว`
+                        : 'ทอผืนผ้าสำเร็จ! ลองทอแบบคลีน (ผิด 0, เฉลย 0) เพื่อคว้า 3 ดาว';
+                }
+            } else {
+                if (weaverRankBadgeEl) weaverRankBadgeEl.textContent = 'ช่างทอฝึกหัด';
+                if (resultDescEl) resultDescEl.textContent = 'ทอผืนผ้าครบ 6 แถวเรียบร้อย ลองทอซ้ำเพื่อทำเวลาให้ดีขึ้น!';
+            }
+
+            const newRecordBadgeEl = document.getElementById('newRecordBadge');
+            if (newRecordBadgeEl) {
+                if (isRecordBroken) {
+                    newRecordBadgeEl.classList.remove('hidden');
+                } else {
+                    newRecordBadgeEl.classList.add('hidden');
+                }
+            }
+
+            const statTimeEl = document.getElementById('statTimeUsed');
+            const statBestEl = document.getElementById('statBestTime');
+            if (statTimeEl) statTimeEl.textContent = formatTime(elapsedSeconds);
+            if (statBestEl) statBestEl.textContent = bestTimeDisplay;
+
+            const statMistakesEl = document.getElementById('statMistakes');
+            if (statMistakesEl) {
+                if (totalMistakes === 0) {
+                    statMistakesEl.textContent = '0 ครั้ง (คลีน!)';
+                    statMistakesEl.className = 'font-bold text-emerald-300 text-sm mt-0.5';
+                } else {
+                    statMistakesEl.textContent = `${totalMistakes} ครั้ง`;
+                    statMistakesEl.className = 'font-bold text-rose-300 text-sm mt-0.5';
+                }
+            }
+
+            const statHintsEl = document.getElementById('statHints');
+            if (statHintsEl) {
+                if (totalHintsUsed === 0) {
+                    statHintsEl.textContent = '0 ครั้ง (ไม่พึ่งเฉลย)';
+                    statHintsEl.className = 'font-bold text-emerald-300 text-sm mt-0.5';
+                } else {
+                    statHintsEl.textContent = `${totalHintsUsed} ครั้ง`;
+                    statHintsEl.className = 'font-bold text-amber-300 text-sm mt-0.5';
+                }
+            }
+
+            lastShareSummaryText = `🧵 เกมทอผ้า Jacquard — ด่าน #${currentLevelNumber} ${starsStr} | เวลา: ${formatTime(elapsedSeconds)} | ทอผิด: ${totalMistakes} | เฉลย: ${totalHintsUsed}`;
+
+            const toastEl = document.getElementById('copyFeedbackToast');
+            if (toastEl) toastEl.style.opacity = '0';
+
+            resultModalEl.classList.remove('hidden');
+            resultModalEl.classList.add('flex');
+        }
+
+        function copyStatsToClipboard() {
+            if (!lastShareSummaryText) return;
+            const toastEl = document.getElementById('copyFeedbackToast');
+            try {
+                const tempInput = document.createElement('textarea');
+                tempInput.value = lastShareSummaryText;
+                tempInput.style.position = 'fixed';
+                tempInput.style.left = '-9999px';
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                tempInput.setSelectionRange(0, 99999);
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+            } catch (e) {}
+
+            if (toastEl) {
+                toastEl.textContent = '✓ คัดลอกข้อความสถิติลงคลิปบอร์ดแล้ว!';
+                toastEl.style.opacity = '1';
+                setTimeout(() => {
+                    toastEl.style.opacity = '0';
+                }, 2800);
+            }
+        }
+
+        function openLevelJumpModal() {
+            if (!levelJumpModalEl || !levelJumpInputEl) return;
+            const records = getSavedRecords();
+            const clearedCount = Object.keys(records).length;
+            const cleanCount = Object.values(records).filter(r => r && r.cleanRun).length;
+            const summaryEl = document.getElementById('jumpModalSummary');
+            if (summaryEl) {
+                summaryEl.textContent = `ความคืบหน้าของคุณ: ผ่านแล้ว ${clearedCount} / ${MAX_LEVELS} ด่าน (คลีน ${cleanCount} ด่าน)`;
+            }
+            levelJumpInputEl.value = String(currentLevelNumber);
+            levelJumpModalEl.classList.remove('hidden');
+            levelJumpModalEl.classList.add('flex');
+            setTimeout(() => {
+                levelJumpInputEl.focus();
+                levelJumpInputEl.select();
+            }, 60);
+        }
+
+        function closeLevelJumpModal() {
+            if (!levelJumpModalEl) return;
+            levelJumpModalEl.classList.add('hidden');
+            levelJumpModalEl.classList.remove('flex');
+        }
+
+        function initGame() {
+            if (isInitialized) return;
+            isInitialized = true;
+
+            levelBadgeTextEl = document.getElementById('levelBadgeText');
+            levelBadgeStatusEl = document.getElementById('levelBadgeStatus');
+            targetGridEl = document.getElementById('targetGrid');
+            targetWarpGuidesEl = document.getElementById('targetWarpGuides');
+            loomHintBannerEl = document.getElementById('loomHintBanner');
+            warpContainerEl = document.getElementById('warpContainer');
+            wovenBoardEl = document.getElementById('wovenBoard');
+            heddleButtonsEl = document.getElementById('heddleButtons');
+            heddleLabelsEl = document.getElementById('heddleLabels');
+            shuttleSpritesContainerEl = document.getElementById('shuttleSpritesContainer');
+            legendWarpSwatchEl = document.getElementById('legendWarpSwatch');
+            legendWeftSwatchEl = document.getElementById('legendWeftSwatch');
+            rowProgressTextEl = document.getElementById('rowProgressText');
+            levelSubtitleEl = document.getElementById('levelSubtitle');
+            elapsedTimerTextEl = document.getElementById('elapsedTimerText');
+            starGoalHintEl = document.getElementById('starGoalHint');
+            liveStarIndicatorEl = document.getElementById('liveStarIndicator');
+            bestTimeBadgeEl = document.getElementById('bestTimeBadge');
+            resultModalEl = document.getElementById('resultModal');
+            levelJumpModalEl = document.getElementById('levelJumpModal');
+            levelJumpInputEl = document.getElementById('levelJumpInput');
+            btnHintRowEl = document.getElementById('btnHintRow');
+
+            loadLevel(1);
+
+            const prevBtn = document.getElementById('prevLevelBtn');
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => {
+                    hideResultModal();
+                    const prevNum = currentLevelNumber > 1 ? currentLevelNumber - 1 : MAX_LEVELS;
+                    loadLevel(prevNum);
+                });
+            }
+
+            const nextNavBtn = document.getElementById('nextNavLevelBtn');
+            if (nextNavBtn) {
+                nextNavBtn.addEventListener('click', () => {
+                    hideResultModal();
+                    const nextNum = currentLevelNumber < MAX_LEVELS ? currentLevelNumber + 1 : 1;
+                    loadLevel(nextNum);
+                });
+            }
+
+            const jumpTriggerBtn = document.getElementById('levelJumpTriggerBtn');
+            if (jumpTriggerBtn) {
+                jumpTriggerBtn.addEventListener('click', openLevelJumpModal);
+            }
+
+            const closeJumpBtn = document.getElementById('closeJumpModalBtn');
+            if (closeJumpBtn) {
+                closeJumpBtn.addEventListener('click', closeLevelJumpModal);
+            }
+
+            const confirmJumpBtn = document.getElementById('confirmJumpBtn');
+            if (confirmJumpBtn && levelJumpInputEl) {
+                confirmJumpBtn.addEventListener('click', () => {
+                    const parsed = parseInt(levelJumpInputEl.value, 10);
+                    if (!isNaN(parsed)) {
+                        const clamped = Math.max(1, Math.min(MAX_LEVELS, parsed));
+                        closeLevelJumpModal();
+                        hideResultModal();
+                        loadLevel(clamped);
+                    }
+                });
+
+                levelJumpInputEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        confirmJumpBtn.click();
+                    }
+                });
+            }
+
+            document.querySelectorAll('.quick-lvl-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetLvl = parseInt(btn.getAttribute('data-quick-lvl'), 10);
+                    if (!isNaN(targetLvl)) {
+                        closeLevelJumpModal();
+                        hideResultModal();
+                        loadLevel(targetLvl);
+                    }
+                });
+            });
+
+            if (btnHintRowEl) {
+                btnHintRowEl.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerRowHintWithPenalty();
+                }, { passive: false });
+
+                btnHintRowEl.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerRowHintWithPenalty();
+                });
+            }
+
+            const resetStageBtn = document.getElementById('btnResetStage');
+            if (resetStageBtn) {
+                resetStageBtn.addEventListener('click', () => {
+                    loadLevel(currentLevelNumber);
+                });
+            }
+
+            const randomBtn = document.getElementById('randomBtn');
+            if (randomBtn) {
+                randomBtn.addEventListener('click', () => {
+                    hideResultModal();
+                    jumpToRandomLevel();
+                });
+            }
+
+            const copyStatsBtn = document.getElementById('copyStatsBtn');
+            if (copyStatsBtn) {
+                copyStatsBtn.addEventListener('click', copyStatsToClipboard);
+            }
+
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            if (soundToggleBtn) {
+                soundToggleBtn.addEventListener('click', (e) => {
+                    sound.muted = !sound.muted;
+                    e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+                });
+            }
+
+            const helpModal = document.getElementById('helpModal');
+            const helpBtn = document.getElementById('helpBtn');
+            const closeHelpBtn = document.getElementById('closeHelpBtn');
+            const startPlayBtn = document.getElementById('startPlayBtn');
+            if (helpModal) {
+                const openHelp = () => {
+                    helpModal.classList.remove('hidden');
+                    helpModal.classList.add('flex');
+                };
+                const closeHelp = () => {
+                    helpModal.classList.add('hidden');
+                    helpModal.classList.remove('flex');
+                };
+                if (helpBtn) helpBtn.addEventListener('click', openHelp);
+                if (closeHelpBtn) closeHelpBtn.addEventListener('click', closeHelp);
+                if (startPlayBtn) startPlayBtn.addEventListener('click', closeHelp);
+            }
+
+            const retryModalBtn = document.getElementById('retryModalBtn');
+            if (retryModalBtn) {
+                retryModalBtn.addEventListener('click', () => {
+                    hideResultModal();
+                    loadLevel(currentLevelNumber);
+                });
+            }
+
+            const nextLevelBtn = document.getElementById('nextLevelBtn');
+            if (nextLevelBtn) {
+                nextLevelBtn.addEventListener('click', () => {
+                    hideResultModal();
+                    if (currentLevelNumber < MAX_LEVELS) {
+                        loadLevel(currentLevelNumber + 1);
+                    } else {
+                        jumpToRandomLevel();
+                    }
+                });
+            }
+
+            let touchStartX = 0;
+            let touchStartY = 0;
+            const loomAreaEl = document.getElementById('loomArea');
+            if (loomAreaEl) {
+                loomAreaEl.addEventListener('touchstart', (e) => {
+                    if (e.changedTouches && e.changedTouches[0]) {
+                        touchStartX = e.changedTouches[0].screenX;
+                        touchStartY = e.changedTouches[0].screenY;
+                    }
+                }, { passive: true });
+
+                loomAreaEl.addEventListener('touchend', (e) => {
+                    if (e.changedTouches && e.changedTouches[0]) {
+                        const dx = e.changedTouches[0].screenX - touchStartX;
+                        const dy = e.changedTouches[0].screenY - touchStartY;
+                        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                            throwShuttle();
+                        }
+                    }
+                }, { passive: true });
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+    </script>
+</body>
+</html>
